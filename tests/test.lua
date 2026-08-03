@@ -1,0 +1,164 @@
+-- Minimal headless self-check for git-commit.nvim pure logic.
+-- Run: nvim --headless --clean -l tests/test.lua
+
+vim.opt.rtp:prepend(vim.fn.getcwd())
+
+local git = require("git-commit.git")
+local ai = require("git-commit.ai")
+local gc = require("git-commit")
+local ui = require("git-commit.ui")
+
+local failures = 0
+
+local function eq(name, got, want)
+	local function dump(v)
+		return vim.inspect(v):gsub("%s+", " ")
+	end
+	if vim.deep_equal(got, want) then
+		print("ok   " .. name)
+	else
+		failures = failures + 1
+		print(("FAIL %s\n  got:  %s\n  want: %s"):format(name, dump(got), dump(want)))
+	end
+end
+
+eq(
+	"diff_args unstaged",
+	git.diff_args(false, { ":^go.sum" }),
+	{ "git", "diff", "--no-color", "--", ":^go.sum" }
+)
+eq(
+	"diff_args staged",
+	git.diff_args(true, { ":^go.sum", ":^**/uv.lock" }),
+	{ "git", "diff", "--no-color", "--cached", "--", ":^go.sum", ":^**/uv.lock" }
+)
+eq("diff_args empty excludes", git.diff_args(false, {}), { "git", "diff", "--no-color", "--" })
+eq("commit_args", git.commit_args("feat: x"), { "git", "commit", "-m", "feat: x" })
+eq("stage_args", git.stage_args({ "a.lua", "b c.lua" }), { "git", "add", "--", "a.lua", "b c.lua" })
+eq("executable false", ai.executable("definitely-not-a-real-cmd-xyz"), false)
+eq("executable true", ai.executable("sh"), true)
+eq("config default cmd", gc.get_config().ai.cmd, "fabric -sp summarize_git_diff")
+
+-- commit() with an invalid mode must short-circuit before touching git.
+do
+	local gitm = require("git-commit.git")
+	local real_in_repo = gitm.in_repo
+	local touched = false
+	gitm.in_repo = function()
+		return true
+	end
+	local real_has_staged = gitm.has_staged
+	gitm.has_staged = function()
+		touched = true
+	end
+	gc.commit("bogus-mode")
+	vim.wait(50)
+	gitm.in_repo = real_in_repo
+	gitm.has_staged = real_has_staged
+	eq("invalid mode short-circuits", touched, false)
+end
+
+-- extract_error: JSON payload -> human message; garbage -> trimmed stderr
+local raw_err = 'received error while streaming: {"code":502,"message":"Upstream error from Nvidia: ResourceExhausted: Worker local total request limit reached (32/32)","metadata":{"error_type":"provider_unavailable"}}'
+eq(
+	"extract_error parses JSON message",
+	ai.extract_error(raw_err),
+	"received error while streaming: Upstream error from Nvidia: ResourceExhausted: Worker local total request limit reached (32/32)"
+)
+eq("extract_error passthrough non-JSON", ai.extract_error("boom\n"), "boom")
+eq("extract_error empty", ai.extract_error(""), "")
+
+-- Float buffers must close cleanly: the window wipe also wipes the buffer
+-- (bufhidden=wipe), so close_float must guard the delete. Regression for
+-- E5108 "Invalid buffer id" in select_files/open_commit_buf.
+local tc = function(s)
+	return vim.api.nvim_replace_termcodes(s, true, false, true)
+end
+
+do
+	local chosen = false
+	ui.select_files({ { path = "a.txt", status = "M" }, { path = "b.txt", status = "?" } }, function(sel)
+		chosen = sel and #sel or 0
+	end)
+	vim.api.nvim_feedkeys(tc("x"), "x", false)
+	vim.api.nvim_feedkeys(tc("<CR>"), "x", false)
+	eq("select_files closes clean and calls on_done", chosen, 1)
+end
+
+do
+	local got = nil
+	ui.open_commit_buf("feat: x", { editor_width = 80 }, function(msg)
+		got = msg
+	end)
+	vim.api.nvim_feedkeys(tc("<CR>"), "x", false)
+	eq("commit buf CR calls on_commit", got, "feat: x")
+end
+
+do
+	local got = false
+	ui.open_commit_buf("feat: x", { editor_width = 80 }, function()
+		got = true
+	end)
+	vim.api.nvim_feedkeys(tc("q"), "x", false)
+	vim.wait(50)
+	eq("commit buf q cancels (no on_commit)", got, false)
+end
+
+-- Loading float stays up while the AI command is in flight and is only torn
+-- down at a terminal outcome. Regression: it used to close right after git
+-- diff, so no spinner was visible during the slow AI call.
+do
+	local git = require("git-commit.git")
+	local ai = require("git-commit.ai")
+	ai.executable = function()
+		return true
+	end
+	git.has_staged = function(cb)
+		cb(true)
+	end
+	local diff_cb, gen_cb
+	git.diff = function(_staged, _excludes, cb)
+		diff_cb = cb
+	end
+	ai.generate = function(_diff, _cmd, cb)
+		gen_cb = cb
+	end
+	local committed = nil
+	git.commit = function(msg, cb)
+		committed = msg
+		cb({ code = 0 })
+	end
+	ui.open_commit_buf = function(msg, _opts, cb)
+		cb(msg)
+	end
+
+	local spinner_closed = false
+	local win
+	local orig_show_loading = ui.show_loading
+	ui.show_loading = function(_msg, _opts)
+		win = 1
+		return win, function()
+			spinner_closed = true
+		end
+	end
+
+	gc.commit("staged")
+	vim.wait(100)
+	local shown = win ~= nil
+	eq("spinner shown before generation", shown, true)
+	diff_cb({ code = 0, stdout = "diff" })
+	vim.wait(100)
+	eq("spinner still up during AI call", spinner_closed, false)
+	gen_cb({ code = 0, stdout = "feat: spinner" })
+	vim.wait(100)
+	eq("spinner closed at terminal outcome", spinner_closed, true)
+	eq("generation completed", committed, "feat: spinner")
+	ui.show_loading = orig_show_loading
+end
+
+if failures > 0 then
+	print(failures .. " test(s) failed")
+	vim.cmd("cq 1")
+else
+	print("all tests passed")
+end

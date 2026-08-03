@@ -1,0 +1,108 @@
+*git-commit.nvim.txt*            AI-assisted git commits for Neovim
+
+==============================================================================
+CONTENTS                                                    *git-commit*
+
+1. Introduction .............. |git-commit-introduction|
+2. Requirements .............. |git-commit-requirements|
+3. Usage ..................... |git-commit-usage|
+4. Commands .................. |git-commit-commands|
+5. Options ................... |git-commit-options|
+6. Programmatic use .......... |git-commit-programmatic|
+7. Healthcheck ............... |git-commit-health|
+
+==============================================================================
+INTRODUCTION                                            *git-commit-introduction*
+
+git-commit.nvim generates a commit message from your staged diff using an AI
+CLI (default: fabric), lets you review and edit it in a floating window, then
+commits. It has no runtime dependencies beyond git and the AI binary.
+
+==============================================================================
+REQUIREMENTS                                            *git-commit-requirements*
+
+- Neovim 0.10+
+- git
+- An AI CLI that reads a diff on stdin and prints a commit message, e.g.
+  `fabric -sp summarize_git_diff`
+
+==============================================================================
+USAGE                                                           *git-commit-usage*
+
+Three modes, matching the git stage/commit workflow:
+
+all
+    `git add -A`, then commit the staged diff.
+staged
+    Commit the already-staged diff. Never stages.
+select
+    Checkbox list of unstaged/untracked files; stage your picks, then commit.
+
+Default keymaps (disable with `vim.g.git_commit_no_default_keymaps = true`):
+
+<leader>gc                    Commit all changes.
+<leader>gC                    Commit staged changes.
+<leader>gs                    Select files to stage, then commit.
+
+In the file-selection float: `x`/`<Space>` toggles a file, `a` selects all,
+`<CR>` stages the selection and commits, `q` cancels.
+
+In the message float: `<CR>` commits, `q` cancels.
+
+==============================================================================
+COMMANDS                                                    *git-commit-commands*
+
+:GitCommit                                                   *:GitCommit*
+    Stage all changes and commit with an AI-generated message.
+
+:GitCommitStaged                                          *:GitCommitStaged*
+    Commit the currently staged changes.
+
+:GitCommitSelect                                          *:GitCommitSelect*
+    Show a checkbox list of unstaged/untracked files, stage the selection,
+    then commit.
+
+==============================================================================
+OPTIONS                                                      *git-commit-options*
+
+>lua
+    require("git-commit").setup({
+        excludes = { -- pathspecs excluded from the AI diff
+            ":^go.sum",
+            ":^**/uv.lock",
+            ":^**/bun.lock",
+        },
+        ai = {
+            cmd = "fabric -sp summarize_git_diff", -- shell command, diff on stdin
+        },
+        ui = {
+            editor_width = 80,
+            spinner_width = 40,
+            spinner_height = 3,
+        },
+    })
+<
+
+excludes:list                     Pathspecs passed to `git diff --` and omitted
+                                  from the AI prompt.
+ai.cmd:string                     Shell command that turns a diff into a commit
+                                  message. The diff is piped to stdin.
+ui.editor_width:integer           Width of the commit-message float.
+ui.spinner_width:integer          Width of the loading float.
+ui.spinner_height:integer         Height of the loading float.
+
+==============================================================================
+PROGRAMMATIC USE                                    *git-commit-programmatic*
+
+>lua
+    require("git-commit").commit("staged") -- "all" | "staged" | "select"
+<
+
+==============================================================================
+HEALTHCHECK                                                *git-commit-health*
+
+`:checkhealth git-commit` verifies the Neovim version, the presence of git,
+and the configured AI command.
+
+==============================================================================
+ vim:tw=78:ts=8:ft=help:norl:

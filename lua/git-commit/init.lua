@@ -1,0 +1,198 @@
+local git = require("git-commit.git")
+local ai = require("git-commit.ai")
+local ui = require("git-commit.ui")
+
+local M = {}
+
+---@class git-commit.Opts
+---@field excludes string[] Pathspecs excluded from the AI diff
+---@field ai table<string, string> { cmd = <shell command> }, diff piped to stdin
+---@field ui { editor_width: integer, spinner_width: integer, spinner_height: integer }
+
+local config = {
+	excludes = {
+		":^go.sum",
+		":^**/uv.lock",
+		":^**/bun.lock",
+	},
+	ai = { cmd = "fabric -sp summarize_git_diff" },
+	ui = { editor_width = 80, spinner_width = 40, spinner_height = 3 },
+}
+
+M.get_config = function()
+	return config
+end
+
+---@param opts? git-commit.Opts
+M.setup = function(opts)
+	opts = opts or {}
+	config = vim.tbl_deep_extend("force", config, opts)
+end
+
+---Run fn outside any fast-event context (vim.system callbacks) so blocking
+---vim.fn calls and UI APIs are legal.
+---@param fn fun()
+local function defer(fn)
+	vim.schedule(fn)
+end
+
+---Generate a commit message for `diff`, offering recovery when the AI command
+---fails (e.g. an upstream provider outage): retry, or write the message by hand.
+---@param diff string
+local generate
+
+---Commit the user's final message.
+---@param message string
+local commit_message
+
+---Commit the currently staged diff with an AI-generated message.
+---Runs only against the index; never stages.
+local function commit_staged()
+	git.has_staged(function(has_staged)
+		defer(function()
+			if not has_staged then
+				vim.notify("No staged changes to commit", vim.log.levels.WARN)
+				return
+			end
+			if not ai.executable(config.ai.cmd) then
+				vim.notify(
+					string.format("AI command not found: %s. Check `:checkhealth git-commit`.", config.ai.cmd),
+					vim.log.levels.ERROR
+				)
+				return
+			end
+
+			local loading_win, stop_spinner = ui.show_loading("Generating commit message...", config.ui)
+			local function done_loading()
+				stop_spinner()
+				pcall(vim.api.nvim_win_close, loading_win, true)
+			end
+			git.diff(true, config.excludes, function(diff)
+				defer(function()
+					if diff.code ~= 0 then
+						done_loading()
+						vim.notify("git diff failed: " .. (diff.stderr or ""), vim.log.levels.ERROR)
+						return
+					end
+					generate(diff.stdout or "", done_loading)
+				end)
+			end)
+		end)
+	end)
+end
+
+---Generate a commit message for `diff`, offering recovery when the AI command
+---fails (e.g. an upstream provider outage): retry, or write the message by hand.
+---The loading float stays up while a generation is in flight; `done_loading`
+---is called only on terminal outcomes.
+---@param diff string
+---@param done_loading fun()
+generate = function(diff, done_loading)
+	ai.generate(diff, config.ai.cmd, function(gen)
+		defer(function()
+			if gen.code == 0 then
+				local msg = (gen.stdout or ""):gsub("%s+$", "")
+				if msg == "" then
+					done_loading()
+					vim.notify("AI returned an empty message", vim.log.levels.ERROR)
+					return
+				end
+				done_loading()
+				ui.open_commit_buf(msg, config.ui, commit_message)
+				return
+			end
+
+			local err = ai.extract_error(gen.stderr or "")
+			vim.ui.select({ "Retry", "Write message manually", "Cancel" }, {
+				prompt = "AI command failed: " .. err,
+			}, function(choice)
+				if choice == "Retry" then
+					generate(diff, done_loading)
+				else
+					done_loading()
+					if choice == "Write message manually" then
+						ui.open_commit_buf("", config.ui, commit_message)
+					end
+				end
+			end)
+		end)
+	end)
+end
+
+---Commit the user's final message.
+---@param message string
+commit_message = function(message)
+	git.commit(message, function(res)
+		defer(function()
+			if res.code == 0 then
+				vim.notify("Committed: " .. message:gsub("\n.*", ""), vim.log.levels.INFO)
+			else
+				vim.notify("git commit failed: " .. (res.stderr or ""), vim.log.levels.ERROR)
+			end
+		end)
+	end)
+end
+
+---Stage the chosen unstaged/untracked files, then commit the staged diff.
+---@param files { path: string, status: string }[]
+local function stage_and_commit(files)
+	git.stage(vim.tbl_map(function(f)
+		return f.path
+	end, files), function(result)
+		defer(function()
+			if result.code ~= 0 then
+				vim.notify("git add failed: " .. (result.stderr or ""), vim.log.levels.ERROR)
+				return
+			end
+			commit_staged()
+		end)
+	end)
+end
+
+---Entry point. mode is one of:
+---  "all"    -- `git add -A`, then commit the staged diff
+---  "staged" -- commit the already-staged diff (never stages)
+---  "select" -- pick unstaged/untracked files, stage them, then commit
+---@param mode? "all" | "staged" | "select"
+M.commit = function(mode)
+	mode = mode or "all"
+	if mode ~= "all" and mode ~= "staged" and mode ~= "select" then
+		vim.notify(("Unknown commit mode: %s"):format(mode), vim.log.levels.ERROR)
+		return
+	end
+	if not git.in_repo() then
+		vim.notify("Not inside a git repository", vim.log.levels.ERROR)
+		return
+	end
+
+	if mode == "select" then
+		local files = git.unstaged()
+		if #files == 0 then
+			vim.notify("No unstaged or untracked files", vim.log.levels.WARN)
+			return
+		end
+		ui.select_files(files, function(chosen)
+			if chosen then
+				stage_and_commit(chosen)
+			end
+		end)
+		return
+	end
+
+	if mode == "all" then
+		git.stage_all(function(result)
+			defer(function()
+				if result.code ~= 0 then
+					vim.notify("git add failed: " .. (result.stderr or ""), vim.log.levels.ERROR)
+					return
+				end
+				commit_staged()
+			end)
+		end)
+		return
+	end
+
+	commit_staged()
+end
+
+return M
