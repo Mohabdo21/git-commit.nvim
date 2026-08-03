@@ -147,7 +147,7 @@ end
 ---Checkbox list of unstaged/untracked files to stage.
 ---`x`/`<Space>` toggles, `a` selects all, `<CR>` confirms, `q` cancels.
 ---@param files { path: string, status: string }[]
----@param on_done nil when cancelled, else the chosen entries
+---@param on_done fun(chosen: { path: string, status: string }[] | nil)
 M.select_files = function(files, on_done)
 	local buf = vim.api.nvim_create_buf(false, true)
 	vim.bo[buf].buftype = "nofile"

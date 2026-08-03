@@ -11,7 +11,7 @@ end
 ---Run the AI command with `diff` piped to its stdin.
 ---@param diff string
 ---@param cmd string
----@param cb fun(result: vim.SystemCompleted)
+---@param cb fun(result: any)
 M.generate = function(diff, cmd, cb)
 	vim.system({ "sh", "-c", cmd }, { stdin = diff, text = true }, cb)
 end

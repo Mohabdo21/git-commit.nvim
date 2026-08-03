@@ -2,7 +2,7 @@ local M = {}
 
 --- Run a git command asynchronously. cb receives the vim.system result object.
 ---@param args string[]
----@param cb fun(result: vim.SystemCompleted)
+---@param cb fun(result: any)
 M.run = function(args, cb)
 	vim.system(args, { text = true }, cb)
 end
@@ -75,7 +75,7 @@ M.unstaged = function()
 end
 
 ---@param files string[]
----@param cb fun(result: vim.SystemCompleted)
+---@param cb fun(result: any)
 M.stage = function(files, cb)
 	M.run(M.stage_args(files), cb)
 end
@@ -86,13 +86,19 @@ end
 
 ---@param staged boolean
 ---@param excludes string[]
----@param cb fun(result: vim.SystemCompleted)
+---@param cb fun(result: any)
 M.diff = function(staged, excludes, cb)
 	M.run(M.diff_args(staged, excludes), cb)
 end
 
+---Async status summary for AI context.
+---@param cb fun(result: any)
+M.status = function(cb)
+	M.run({ "git", "status" }, cb)
+end
+
 ---@param message string
----@param cb fun(result: vim.SystemCompleted)
+---@param cb fun(result: any)
 M.commit = function(message, cb)
 	M.run(M.commit_args(message), cb)
 end

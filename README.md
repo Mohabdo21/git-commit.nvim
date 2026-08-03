@@ -1,13 +1,13 @@
 # git-commit.nvim
 
-AI-assisted git commits with a selectable staging flow. Generate a commit message from your staged diff with an AI CLI (default: [fabric](https://github.com/danielmiessler/fabric)), review and edit it in a float, and commit.
+AI-assisted git commits with a selectable staging flow. Generate a commit message from your git status and staged diff with an AI CLI (default: [fabric](https://github.com/danielmiessler/fabric)), review and edit it in a float, and commit.
 
 Neovim 0.10+. No runtime dependencies.
 
 ## Requirements
 
 - `git`
-- An AI CLI that reads a diff on stdin and prints a commit message, e.g. `fabric -sp summarize_git_diff`
+- An AI CLI that reads git status + diff on stdin and prints a commit message, e.g. `fabric -sp summarize_git_diff`
 
 ## Install
 
@@ -69,7 +69,7 @@ require("git-commit").setup({
 		":^**/bun.lock",
 	},
 	ai = {
-		cmd = "fabric -sp summarize_git_diff", -- shell command, diff piped to stdin
+		cmd = "fabric -sp summarize_git_diff", -- shell command, status+diff piped to stdin
 	},
 	ui = {
 		editor_width = 80,

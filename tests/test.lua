@@ -117,10 +117,15 @@ do
 		cb(true)
 	end
 	local diff_cb, gen_cb
+	local gen_context
 	git.diff = function(_staged, _excludes, cb)
 		diff_cb = cb
 	end
-	ai.generate = function(_diff, _cmd, cb)
+	git.status = function(cb)
+		cb({ code = 0, stdout = "M file.lua" })
+	end
+	ai.generate = function(ctx, _cmd, cb)
+		gen_context = ctx
 		gen_cb = cb
 	end
 	local committed = nil
@@ -149,6 +154,8 @@ do
 	diff_cb({ code = 0, stdout = "diff" })
 	vim.wait(100)
 	eq("spinner still up during AI call", spinner_closed, false)
+	eq("status included in AI context", gen_context:find("M file.lua") ~= nil, true)
+	eq("diff included in AI context", gen_context:find("diff") ~= nil, true)
 	gen_cb({ code = 0, stdout = "feat: spinner" })
 	vim.wait(100)
 	eq("spinner closed at terminal outcome", spinner_closed, true)

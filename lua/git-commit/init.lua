@@ -36,13 +36,12 @@ local function defer(fn)
 	vim.schedule(fn)
 end
 
----Generate a commit message for `diff`, offering recovery when the AI command
----fails (e.g. an upstream provider outage): retry, or write the message by hand.
----@param diff string
+---Generate a commit message for `context` (git status + diff), offering
+---recovery when the AI command fails (e.g. an upstream provider outage):
+---retry, or write the message by hand.
 local generate
 
 ---Commit the user's final message.
----@param message string
 local commit_message
 
 ---Commit the currently staged diff with an AI-generated message.
@@ -67,28 +66,44 @@ local function commit_staged()
 				stop_spinner()
 				pcall(vim.api.nvim_win_close, loading_win, true)
 			end
-			git.diff(true, config.excludes, function(diff)
+			local status, diff
+			local pending = 2
+			local function done()
+				pending = pending - 1
+				if pending ~= 0 then
+					return
+				end
 				defer(function()
 					if diff.code ~= 0 then
 						done_loading()
 						vim.notify("git diff failed: " .. (diff.stderr or ""), vim.log.levels.ERROR)
 						return
 					end
-					generate(diff.stdout or "", done_loading)
+					local status_text = status.code == 0 and (status.stdout or "") or ""
+					generate((status_text .. "\n\n" .. (diff.stdout or "")):gsub("^\n+", ""), done_loading)
 				end)
+			end
+			git.status(function(res)
+				status = res
+				done()
+			end)
+			git.diff(true, config.excludes, function(res)
+				diff = res
+				done()
 			end)
 		end)
 	end)
 end
 
----Generate a commit message for `diff`, offering recovery when the AI command
----fails (e.g. an upstream provider outage): retry, or write the message by hand.
+---Generate a commit message for `context` (git status + diff), offering
+---recovery when the AI command fails (e.g. an upstream provider outage):
+---retry, or write the message by hand.
 ---The loading float stays up while a generation is in flight; `done_loading`
 ---is called only on terminal outcomes.
----@param diff string
+---@param context string
 ---@param done_loading fun()
-generate = function(diff, done_loading)
-	ai.generate(diff, config.ai.cmd, function(gen)
+generate = function(context, done_loading)
+	ai.generate(context, config.ai.cmd, function(gen)
 		defer(function()
 			if gen.code == 0 then
 				local msg = (gen.stdout or ""):gsub("%s+$", "")
@@ -107,7 +122,7 @@ generate = function(diff, done_loading)
 				prompt = "AI command failed: " .. err,
 			}, function(choice)
 				if choice == "Retry" then
-					generate(diff, done_loading)
+					generate(context, done_loading)
 				else
 					done_loading()
 					if choice == "Write message manually" then
