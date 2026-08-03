@@ -37,10 +37,10 @@ use {
 
 Three modes, matching the git stage/commit workflow:
 
-| Mode | Action |
-|------|--------|
-| `all` | `git add -A`, then commit the staged diff |
-| `staged` | Commit the already-staged diff (never stages) |
+| Mode     | Action                                                                   |
+| -------- | ------------------------------------------------------------------------ |
+| `all`    | `git add -A`, then commit the staged diff                                |
+| `staged` | Commit the already-staged diff (never stages)                            |
 | `select` | Checkbox list of unstaged/untracked files; stage your picks, then commit |
 
 Default keymaps (set `vim.g.git_commit_no_default_keymaps = true` before startup to disable):
