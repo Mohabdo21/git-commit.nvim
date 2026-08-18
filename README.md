@@ -68,13 +68,65 @@ require("git-commit").setup({
 		":^**/uv.lock",
 		":^**/bun.lock",
 	},
+	provider = "fabric", -- "fabric" | "ollama" | "openai"
 	ai = {
-		cmd = "fabric -sp summarize_git_diff", -- shell command, status+diff piped to stdin
+		cmd = "fabric -sp summarize_git_diff", -- fabric only
+	},
+	ollama = {
+		base_url = "http://localhost:11434",
+		model = "llama3.1",
+	},
+	openai = {
+		api_key = os.getenv("OPENAI_API_KEY"),
+		model = "gpt-4o-mini",
 	},
 	ui = {
 		editor_width = 80,
 		spinner_width = 40,
 		spinner_height = 3,
+	},
+})
+```
+
+## Providers
+
+git-commit.nvim supports three AI backends. The default is `fabric`.
+
+### Fabric (default)
+
+Requires [fabric](https://github.com/danielmiessler/fabric) on PATH.
+
+```lua
+require("git-commit").setup({
+	provider = "fabric",
+	ai = { cmd = "fabric -sp summarize_git_diff" },
+})
+```
+
+### Ollama (local, free)
+
+Requires `curl` and a running [Ollama](https://ollama.com/) instance.
+
+```lua
+require("git-commit").setup({
+	provider = "ollama",
+	ollama = {
+		base_url = "http://localhost:11434",
+		model = "llama3.1",
+	},
+})
+```
+
+### OpenAI
+
+Requires `curl` and an API key.
+
+```lua
+require("git-commit").setup({
+	provider = "openai",
+	openai = {
+		api_key = os.getenv("OPENAI_API_KEY"),
+		model = "gpt-4o-mini",
 	},
 })
 ```
