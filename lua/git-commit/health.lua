@@ -20,15 +20,57 @@ function M.check()
 	end
 
 	local gc = require("git-commit")
-	local cmd = gc.get_config().ai.cmd
-	local bin = cmd:match("^%S+")
-	if bin and vim.fn.executable(bin) == 1 then
-		vim.health.ok(("AI command found: %s"):format(bin))
+	local cfg = gc.get_config()
+	local provider = cfg.provider
+
+	if provider == "fabric" then
+		local bin = cfg.ai.cmd:match("^%S+")
+		if bin and vim.fn.executable(bin) == 1 then
+			vim.health.ok(("AI command found: %s"):format(bin))
+		else
+			vim.health.error(
+				("AI command not found: %s"):format(bin or cfg.ai.cmd),
+				"Install it, or override with setup({ ai = { cmd = '...' } })"
+			)
+		end
+	elseif provider == "ollama" then
+		if vim.fn.executable("curl") == 1 then
+			vim.health.ok("curl found")
+		else
+			vim.health.error("curl not found", "Install curl for Ollama provider")
+		end
+		if cfg.ollama.model and cfg.ollama.model ~= "" then
+			vim.health.ok(("Ollama model: %s"):format(cfg.ollama.model))
+		else
+			vim.health.error("Ollama model not set", "Set setup({ ollama = { model = '...' } })")
+		end
+		vim.health.ok(("Ollama URL: %s"):format(cfg.ollama.base_url))
+	elseif provider == "openai" then
+		if vim.fn.executable("curl") == 1 then
+			vim.health.ok("curl found")
+		else
+			vim.health.error("curl not found", "Install curl for OpenAI provider")
+		end
+		if cfg.openai.api_key and cfg.openai.api_key ~= "" then
+			vim.health.ok("OpenAI API key set")
+		else
+			local env_key = vim.env.OPENAI_API_KEY
+			if env_key and env_key ~= "" then
+				vim.health.ok("OpenAI API key from environment")
+			else
+				vim.health.error(
+					"OpenAI API key not set",
+					"Set setup({ openai = { api_key = '...' } }) or export OPENAI_API_KEY"
+				)
+			end
+		end
+		if cfg.openai.model and cfg.openai.model ~= "" then
+			vim.health.ok(("OpenAI model: %s"):format(cfg.openai.model))
+		else
+			vim.health.error("OpenAI model not set", "Set setup({ openai = { model = '...' } })")
+		end
 	else
-		vim.health.error(
-			("AI command not found: %s"):format(bin or cmd),
-			"Install it, or override with setup({ ai = { cmd = '...' } })"
-		)
+		vim.health.error("Unknown provider: " .. tostring(provider))
 	end
 end
 

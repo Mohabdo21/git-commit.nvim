@@ -1,19 +1,34 @@
 local M = {}
 
----Check whether the binary that backs `cmd` exists on PATH.
----@param cmd string The shell command template that generates commit messages.
+---Check whether the active AI provider is available.
+---@param provider_name string
+---@param provider_opts any
 ---@return boolean
-M.executable = function(cmd)
-	local bin = cmd:match("^%S+")
-	return bin ~= nil and vim.fn.executable(bin) == 1
+M.executable = function(provider_name, provider_opts)
+	local providers = require("git-commit.providers")
+	local provider = providers[provider_name]
+	if not provider then
+		return false
+	end
+	if provider_name == "fabric" then
+		return provider.executable(provider_opts.cmd or "")
+	end
+	return provider.executable()
 end
 
----Run the AI command with `diff` piped to its stdin.
----@param diff string
----@param cmd string
+---Generate a commit message via the active provider.
+---@param context string
+---@param provider_name string
+---@param provider_opts any
 ---@param cb fun(result: any)
-M.generate = function(diff, cmd, cb)
-	vim.system({ "sh", "-c", cmd }, { stdin = diff, text = true }, cb)
+M.generate = function(context, provider_name, provider_opts, cb)
+	local providers = require("git-commit.providers")
+	local provider = providers[provider_name]
+	if not provider then
+		cb({ code = 1, stderr = "Unknown provider: " .. provider_name })
+		return
+	end
+	provider.generate(context, provider_opts, cb)
 end
 
 ---Extract a human-readable message from AI command stderr. Providers embed

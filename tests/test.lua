@@ -35,9 +35,13 @@ eq(
 eq("diff_args empty excludes", git.diff_args(false, {}), { "git", "diff", "--no-color", "--" })
 eq("commit_args", git.commit_args("feat: x"), { "git", "commit", "-m", "feat: x" })
 eq("stage_args", git.stage_args({ "a.lua", "b c.lua" }), { "git", "add", "--", "a.lua", "b c.lua" })
-eq("executable false", ai.executable("definitely-not-a-real-cmd-xyz"), false)
-eq("executable true", ai.executable("sh"), true)
+eq("executable fabric false", ai.executable("fabric", { cmd = "definitely-not-a-real-cmd-xyz" }), false)
+eq("executable fabric true", ai.executable("fabric", { cmd = "sh" }), true)
+eq("executable ollama needs curl", ai.executable("ollama", {}), vim.fn.executable("curl") == 1)
+eq("config default provider", gc.get_config().provider, "fabric")
 eq("config default cmd", gc.get_config().ai.cmd, "fabric -sp summarize_git_diff")
+eq("config default ollama model", gc.get_config().ollama.model, "llama3.1")
+eq("config default openai model", gc.get_config().openai.model, "gpt-4o-mini")
 
 -- commit() with an invalid mode must short-circuit before touching git.
 do
@@ -67,6 +71,36 @@ eq(
 )
 eq("extract_error passthrough non-JSON", ai.extract_error("boom\n"), "boom")
 eq("extract_error empty", ai.extract_error(""), "")
+
+-- ai.generate routes to the configured provider and rejects unknown ones
+do
+	local providers = require("git-commit.providers")
+	local real_ollama = providers.ollama.generate
+	local real_openai = providers.openai.generate
+	local ollama_args, openai_args
+	providers.ollama.generate = function(context, opts, cb)
+		ollama_args = { context, opts, cb }
+	end
+	providers.openai.generate = function(context, opts, cb)
+		openai_args = { context, opts, cb }
+	end
+
+	ai.generate("ctx", "ollama", { model = "x" }, function() end)
+	eq("generate routes to ollama", { ollama_args[1], ollama_args[2], type(ollama_args[3]) }, { "ctx", { model = "x" }, "function" })
+	eq("generate does not route to openai", openai_args, nil)
+
+	ai.generate("ctx", "openai", {}, function() end)
+	eq("generate routes to openai", { openai_args[1], openai_args[2], type(openai_args[3]) }, { "ctx", {}, "function" })
+
+	local bogus_err
+	ai.generate("ctx", "bogus", {}, function(res)
+		bogus_err = res
+	end)
+	eq("generate rejects unknown provider", bogus_err, { code = 1, stderr = "Unknown provider: bogus" })
+
+	providers.ollama.generate = real_ollama
+	providers.openai.generate = real_openai
+end
 
 -- Float buffers must close cleanly: the window wipe also wipes the buffer
 -- (bufhidden=wipe), so close_float must guard the delete. Regression for
@@ -108,8 +142,6 @@ end
 -- down at a terminal outcome. Regression: it used to close right after git
 -- diff, so no spinner was visible during the slow AI call.
 do
-	local git = require("git-commit.git")
-	local ai = require("git-commit.ai")
 	ai.executable = function()
 		return true
 	end
@@ -124,7 +156,7 @@ do
 	git.status = function(cb)
 		cb({ code = 0, stdout = "M file.lua" })
 	end
-	ai.generate = function(ctx, _cmd, cb)
+	ai.generate = function(ctx, _provider, _opts, cb)
 		gen_context = ctx
 		gen_cb = cb
 	end
@@ -162,6 +194,12 @@ do
 	eq("generation completed", committed, "feat: spinner")
 	ui.show_loading = orig_show_loading
 end
+
+-- prompt module loads and has content
+local prompt = require("git-commit.prompt")
+eq("prompt loaded", type(prompt.system_prompt), "string")
+eq("prompt non-empty", #prompt.system_prompt > 100, true)
+eq("prompt mentions conventional commits", prompt.system_prompt:find("conventional") ~= nil, true)
 
 if failures > 0 then
 	print(failures .. " test(s) failed")
