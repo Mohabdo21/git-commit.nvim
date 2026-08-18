@@ -1,7 +1,7 @@
 local prompt = require("git-commit.prompt")
 local M = {}
 
--- ── helpers ──────────────────────────────────────────────────────────
+-- helpers
 
 ---Run curl and call cb with { code, stdout, stderr }.
 ---@param args string[]
@@ -17,7 +17,7 @@ local function json(v)
 	return vim.json.encode(v)
 end
 
--- ── fabric ───────────────────────────────────────────────────────────
+-- fabric
 
 M.fabric = {}
 
@@ -35,7 +35,7 @@ M.fabric.generate = function(context, opts, cb)
 	vim.system({ "sh", "-c", opts.cmd }, { stdin = context, text = true }, cb)
 end
 
--- ── ollama ───────────────────────────────────────────────────────────
+-- ollama
 
 M.ollama = {}
 
@@ -57,10 +57,15 @@ M.ollama.generate = function(context, opts, cb)
 		stream = false,
 	})
 	curl({
-		"curl", "-s", "-X", "POST",
+		"curl",
+		"-s",
+		"-X",
+		"POST",
 		opts.base_url .. "/api/chat",
-		"-H", "Content-Type: application/json",
-		"-d", body,
+		"-H",
+		"Content-Type: application/json",
+		"-d",
+		body,
 	}, function(res)
 		if res.code ~= 0 then
 			cb(res)
@@ -88,7 +93,7 @@ M.ollama.generate = function(context, opts, cb)
 	end)
 end
 
--- ── openai ───────────────────────────────────────────────────────────
+-- openai
 
 M.openai = {}
 
@@ -110,11 +115,17 @@ M.openai.generate = function(context, opts, cb)
 		stream = false,
 	})
 	curl({
-		"curl", "-s", "-X", "POST",
+		"curl",
+		"-s",
+		"-X",
+		"POST",
 		opts.base_url .. "/v1/chat/completions",
-		"-H", "Content-Type: application/json",
-		"-H", "Authorization: Bearer " .. opts.api_key,
-		"-d", body,
+		"-H",
+		"Content-Type: application/json",
+		"-H",
+		"Authorization: Bearer " .. opts.api_key,
+		"-d",
+		body,
 	}, function(res)
 		if res.code ~= 0 then
 			cb(res)
