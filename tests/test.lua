@@ -125,7 +125,7 @@ do
 	git.status = function(cb)
 		cb({ code = 0, stdout = "M file.lua" })
 	end
-	ai.generate = function(ctx, _cmd, cb)
+	ai.generate = function(ctx, _provider, _opts, cb)
 		gen_context = ctx
 		gen_cb = cb
 	end

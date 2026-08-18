@@ -6,7 +6,10 @@ local M = {}
 
 ---@class git-commit.Opts
 ---@field excludes string[] Pathspecs excluded from the AI diff
----@field ai table<string, string> { cmd = <shell command> }, diff piped to stdin
+---@field provider "fabric" | "ollama" | "openai" AI backend
+---@field ai table<string, string> Legacy: { cmd = <shell command> } for fabric
+---@field ollama { base_url: string, model: string }
+---@field openai { api_key: string, base_url: string, model: string }
 ---@field ui { editor_width: integer, spinner_width: integer, spinner_height: integer }
 
 local config = {
@@ -15,7 +18,17 @@ local config = {
 		":^**/uv.lock",
 		":^**/bun.lock",
 	},
+	provider = "fabric",
 	ai = { cmd = "fabric -sp summarize_git_diff" },
+	ollama = {
+		base_url = "http://localhost:11434",
+		model = "llama3.1",
+	},
+	openai = {
+		api_key = "",
+		base_url = "https://api.openai.com",
+		model = "gpt-4o-mini",
+	},
 	ui = { editor_width = 80, spinner_width = 40, spinner_height = 3 },
 }
 
@@ -36,6 +49,23 @@ local function defer(fn)
 	vim.schedule(fn)
 end
 
+---Build provider-specific options from the current config.
+---@return table
+local function provider_opts()
+	if config.provider == "fabric" then
+		return { cmd = config.ai.cmd }
+	elseif config.provider == "ollama" then
+		return { base_url = config.ollama.base_url, model = config.ollama.model }
+	elseif config.provider == "openai" then
+		return {
+			api_key = config.openai.api_key,
+			base_url = config.openai.base_url,
+			model = config.openai.model,
+		}
+	end
+	return {}
+end
+
 ---Generate a commit message for `context` (git status + diff), offering
 ---recovery when the AI command fails (e.g. an upstream provider outage):
 ---retry, or write the message by hand.
@@ -53,9 +83,9 @@ local function commit_staged()
 				vim.notify("No staged changes to commit", vim.log.levels.WARN)
 				return
 			end
-			if not ai.executable(config.ai.cmd) then
+			if not ai.executable(config.provider, provider_opts()) then
 				vim.notify(
-					string.format("AI command not found: %s. Check `:checkhealth git-commit`.", config.ai.cmd),
+					string.format("%s provider unavailable. Check `:checkhealth git-commit`.", config.provider),
 					vim.log.levels.ERROR
 				)
 				return
@@ -103,7 +133,7 @@ end
 ---@param context string
 ---@param done_loading fun()
 generate = function(context, done_loading)
-	ai.generate(context, config.ai.cmd, function(gen)
+	ai.generate(context, config.provider, provider_opts(), function(gen)
 		defer(function()
 			if gen.code == 0 then
 				local msg = (gen.stdout or ""):gsub("%s+$", "")
