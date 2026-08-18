@@ -35,8 +35,9 @@ eq(
 eq("diff_args empty excludes", git.diff_args(false, {}), { "git", "diff", "--no-color", "--" })
 eq("commit_args", git.commit_args("feat: x"), { "git", "commit", "-m", "feat: x" })
 eq("stage_args", git.stage_args({ "a.lua", "b c.lua" }), { "git", "add", "--", "a.lua", "b c.lua" })
-eq("executable false", ai.executable("definitely-not-a-real-cmd-xyz"), false)
-eq("executable true", ai.executable("sh"), true)
+eq("executable fabric false", ai.executable("fabric", { cmd = "definitely-not-a-real-cmd-xyz" }), false)
+eq("executable fabric true", ai.executable("fabric", { cmd = "sh" }), true)
+eq("executable ollama needs curl", ai.executable("ollama", {}), vim.fn.executable("curl") == 1)
 eq("config default cmd", gc.get_config().ai.cmd, "fabric -sp summarize_git_diff")
 
 -- commit() with an invalid mode must short-circuit before touching git.
