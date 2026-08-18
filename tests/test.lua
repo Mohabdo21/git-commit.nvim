@@ -142,8 +142,6 @@ end
 -- down at a terminal outcome. Regression: it used to close right after git
 -- diff, so no spinner was visible during the slow AI call.
 do
-	local git = require("git-commit.git")
-	local ai = require("git-commit.ai")
 	ai.executable = function()
 		return true
 	end
