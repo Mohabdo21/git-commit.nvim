@@ -71,6 +71,14 @@ M.ollama.generate = function(context, opts, cb)
 			cb({ code = 1, stderr = "Failed to parse Ollama response" })
 			return
 		end
+		if decoded.error then
+			local err = decoded.error
+			if type(err) == "table" then
+				err = err.message or err.error or vim.inspect(err)
+			end
+			cb({ code = 1, stderr = tostring(err) })
+			return
+		end
 		local msg = decoded.message and decoded.message.content
 		if not msg or msg == "" then
 			cb({ code = 1, stderr = "Ollama returned empty message" })
@@ -115,6 +123,14 @@ M.openai.generate = function(context, opts, cb)
 		local ok, decoded = pcall(vim.json.decode, res.stdout)
 		if not ok or type(decoded) ~= "table" then
 			cb({ code = 1, stderr = "Failed to parse OpenAI response" })
+			return
+		end
+		if decoded.error then
+			local err = decoded.error
+			if type(err) == "table" then
+				err = err.message or err.error or vim.inspect(err)
+			end
+			cb({ code = 1, stderr = tostring(err) })
 			return
 		end
 		local choice = decoded.choices and decoded.choices[1]

@@ -72,6 +72,36 @@ eq(
 eq("extract_error passthrough non-JSON", ai.extract_error("boom\n"), "boom")
 eq("extract_error empty", ai.extract_error(""), "")
 
+-- ai.generate routes to the configured provider and rejects unknown ones
+do
+	local providers = require("git-commit.providers")
+	local real_ollama = providers.ollama.generate
+	local real_openai = providers.openai.generate
+	local ollama_args, openai_args
+	providers.ollama.generate = function(context, opts, cb)
+		ollama_args = { context, opts, cb }
+	end
+	providers.openai.generate = function(context, opts, cb)
+		openai_args = { context, opts, cb }
+	end
+
+	ai.generate("ctx", "ollama", { model = "x" }, function() end)
+	eq("generate routes to ollama", { ollama_args[1], ollama_args[2], type(ollama_args[3]) }, { "ctx", { model = "x" }, "function" })
+	eq("generate does not route to openai", openai_args, nil)
+
+	ai.generate("ctx", "openai", {}, function() end)
+	eq("generate routes to openai", { openai_args[1], openai_args[2], type(openai_args[3]) }, { "ctx", {}, "function" })
+
+	local bogus_err
+	ai.generate("ctx", "bogus", {}, function(res)
+		bogus_err = res
+	end)
+	eq("generate rejects unknown provider", bogus_err, { code = 1, stderr = "Unknown provider: bogus" })
+
+	providers.ollama.generate = real_ollama
+	providers.openai.generate = real_openai
+end
+
 -- Float buffers must close cleanly: the window wipe also wipes the buffer
 -- (bufhidden=wipe), so close_float must guard the delete. Regression for
 -- E5108 "Invalid buffer id" in select_files/open_commit_buf.

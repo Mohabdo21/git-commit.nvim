@@ -63,6 +63,7 @@ local function provider_opts()
 			model = config.openai.model,
 		}
 	end
+	vim.notify("Unknown provider: " .. tostring(config.provider) .. ". Check setup().", vim.log.levels.ERROR)
 	return {}
 end
 

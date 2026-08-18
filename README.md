@@ -126,6 +126,7 @@ require("git-commit").setup({
 	provider = "openai",
 	openai = {
 		api_key = os.getenv("OPENAI_API_KEY"),
+		base_url = "https://api.openai.com",
 		model = "gpt-4o-mini",
 	},
 })

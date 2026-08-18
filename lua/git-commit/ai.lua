@@ -11,7 +11,7 @@ M.executable = function(provider_name, provider_opts)
 		return false
 	end
 	if provider_name == "fabric" then
-		return provider.executable(provider_opts.cmd)
+		return provider.executable(provider_opts.cmd or "")
 	end
 	return provider.executable()
 end
