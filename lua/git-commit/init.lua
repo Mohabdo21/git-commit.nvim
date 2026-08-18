@@ -182,17 +182,20 @@ end
 ---Stage the chosen unstaged/untracked files, then commit the staged diff.
 ---@param files { path: string, status: string }[]
 local function stage_and_commit(files)
-	git.stage(vim.tbl_map(function(f)
-		return f.path
-	end, files), function(result)
-		defer(function()
-			if result.code ~= 0 then
-				vim.notify("git add failed: " .. (result.stderr or ""), vim.log.levels.ERROR)
-				return
-			end
-			commit_staged()
-		end)
-	end)
+	git.stage(
+		vim.tbl_map(function(f)
+			return f.path
+		end, files),
+		function(result)
+			defer(function()
+				if result.code ~= 0 then
+					vim.notify("git add failed: " .. (result.stderr or ""), vim.log.levels.ERROR)
+					return
+				end
+				commit_staged()
+			end)
+		end
+	)
 end
 
 ---Entry point. mode is one of:

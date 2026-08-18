@@ -22,11 +22,7 @@ local function eq(name, got, want)
 	end
 end
 
-eq(
-	"diff_args unstaged",
-	git.diff_args(false, { ":^go.sum" }),
-	{ "git", "diff", "--no-color", "--", ":^go.sum" }
-)
+eq("diff_args unstaged", git.diff_args(false, { ":^go.sum" }), { "git", "diff", "--no-color", "--", ":^go.sum" })
 eq(
 	"diff_args staged",
 	git.diff_args(true, { ":^go.sum", ":^**/uv.lock" }),
@@ -63,7 +59,8 @@ do
 end
 
 -- extract_error: JSON payload -> human message; garbage -> trimmed stderr
-local raw_err = 'received error while streaming: {"code":502,"message":"Upstream error from Nvidia: ResourceExhausted: Worker local total request limit reached (32/32)","metadata":{"error_type":"provider_unavailable"}}'
+local raw_err =
+	'received error while streaming: {"code":502,"message":"Upstream error from Nvidia: ResourceExhausted: Worker local total request limit reached (32/32)","metadata":{"error_type":"provider_unavailable"}}'
 eq(
 	"extract_error parses JSON message",
 	ai.extract_error(raw_err),
@@ -86,7 +83,11 @@ do
 	end
 
 	ai.generate("ctx", "ollama", { model = "x" }, function() end)
-	eq("generate routes to ollama", { ollama_args[1], ollama_args[2], type(ollama_args[3]) }, { "ctx", { model = "x" }, "function" })
+	eq(
+		"generate routes to ollama",
+		{ ollama_args[1], ollama_args[2], type(ollama_args[3]) },
+		{ "ctx", { model = "x" }, "function" }
+	)
 	eq("generate does not route to openai", openai_args, nil)
 
 	ai.generate("ctx", "openai", {}, function() end)

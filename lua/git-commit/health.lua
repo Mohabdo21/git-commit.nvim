@@ -5,10 +5,7 @@ function M.check()
 
 	local v = vim.version()
 	if v.major == 0 and v.minor < 10 then
-		vim.health.error(
-			"Neovim 0.10+ required",
-			"Uses vim.system, vim.health. Found " .. vim.inspect(v)
-		)
+		vim.health.error("Neovim 0.10+ required", "Uses vim.system, vim.health. Found " .. vim.inspect(v))
 	else
 		vim.health.ok(("Neovim %d.%d.%d"):format(v.major, v.minor, v.patch))
 	end
