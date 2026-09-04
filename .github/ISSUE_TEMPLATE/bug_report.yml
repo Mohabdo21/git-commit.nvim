@@ -1,0 +1,76 @@
+---
+name: Bug report
+description: Something is broken or behaves incorrectly.
+title: "[Bug]: "
+labels: ["bug", "needs-triage"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: What did you expect to happen, and what actually happened?
+      placeholder: "When I do X, I expect Y, but I get Z."
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Neovim with this config
+        2. Run :GitCommit
+        3. See error
+    validations:
+      required: true
+
+  - type: input
+    id: plugin-version
+    attributes:
+      label: git-commit.nvim version
+      description: "Commit SHA or tag. Output of `git -C <plugin-path> log --oneline -1`."
+      placeholder: "e.g. abc1234"
+    validations:
+      required: true
+
+  - type: input
+    id: neovim-version
+    attributes:
+      label: Neovim version
+      description: "Output of `nvim --version | head -1`."
+      placeholder: "e.g. NVIM v0.10.4"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Linux
+        - macOS
+        - Windows
+    validations:
+      required: true
+
+  - type: dropdown
+    id: provider
+    attributes:
+      label: AI provider
+      description: Which provider are you using?
+      options:
+        - fabric (default)
+        - ollama
+        - openai
+        - anthropic
+    validations:
+      required: false
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs or error output
+      description: Paste any error messages, stack traces, or health check output.
+      render: shell
+    validations:
+      required: false

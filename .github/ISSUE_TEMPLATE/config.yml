@@ -1,0 +1,6 @@
+---
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation
+    url: https://github.com/Mohabdo21/git-commit.nvim#readme
+    about: Check the README for usage, configuration, and provider setup.
