@@ -70,6 +70,15 @@ require("git-commit").setup({
 	},
 	provider = "fabric", -- "fabric" | "ollama" | "openai" | "anthropic"
 	prompt = nil, -- custom system prompt: string or list of lines (nil = built-in default)
+	commit_types = { -- commit type picker (nil = skip picker)
+		{ key = "feat", description = "A new feature" },
+		{ key = "fix", description = "A bug fix" },
+		{ key = "docs", description = "Documentation changes" },
+		{ key = "refactor", description = "Code restructuring" },
+		{ key = "perf", description = "Performance improvement" },
+		{ key = "test", description = "Adding or updating tests" },
+		{ key = "chore", description = "Other changes" },
+	},
 	ai = {
 		cmd = "fabric -sp summarize_git_diff", -- fabric only
 	},
@@ -166,6 +175,20 @@ require("git-commit").setup({
 		"You are an expert developer.",
 		"Write a concise commit message.",
 		"Follow conventional commit format.",
+	},
+})
+```
+
+## Commit type picker
+
+Set `commit_types` to show a picker before generation. Selecting a type prefixes the commit context with `Commit type: <key>`. Set it to `nil` to skip the picker.
+
+```lua
+require("git-commit").setup({
+	commit_types = {
+		{ key = "feat", description = "A new feature" },
+		{ key = "fix", description = "A bug fix" },
+		{ key = "docs", description = "Documentation changes" },
 	},
 })
 ```

@@ -8,6 +8,7 @@ local M = {}
 ---@field excludes string[] Pathspecs excluded from the AI diff
 ---@field provider "fabric" | "ollama" | "openai" | "anthropic" AI backend
 ---@field prompt? string | string[] Custom system prompt. String or list of lines joined with newlines (nil = built-in default)
+---@field commit_types? { key: string, description: string }[] Commit type options for picker (nil = skip picker)
 ---@field ai table<string, string> Legacy: { cmd = <shell command> } for fabric
 ---@field ollama { base_url: string, model: string }
 ---@field openai { api_key: string, base_url: string, model: string }
@@ -22,6 +23,19 @@ local config = {
 	},
 	provider = "fabric",
 	prompt = nil,
+	commit_types = {
+		{ key = "feat", description = "A new feature" },
+		{ key = "fix", description = "A bug fix" },
+		{ key = "docs", description = "Documentation changes" },
+		{ key = "refactor", description = "Code restructuring" },
+		{ key = "perf", description = "Performance improvement" },
+		{ key = "test", description = "Adding or updating tests" },
+		{ key = "chore", description = "Other changes" },
+		{ key = "style", description = "Formatting, whitespace" },
+		{ key = "ci", description = "CI/CD changes" },
+		{ key = "build", description = "Build system changes" },
+		{ key = "revert", description = "Revert a commit" },
+	},
 	ai = { cmd = "fabric -sp summarize_git_diff" },
 	ollama = {
 		base_url = "http://localhost:11434",
@@ -134,7 +148,17 @@ local function commit_staged()
 						return
 					end
 					local status_text = status.code == 0 and (status.stdout or "") or ""
-					generate((status_text .. "\n\n" .. (diff.stdout or "")):gsub("^\n+", ""), done_loading)
+					local context = (status_text .. "\n\n" .. (diff.stdout or "")):gsub("^\n+", "")
+					if config.commit_types then
+						ui.select_commit_type(config.commit_types, function(selected_type)
+							if selected_type then
+								context = "Commit type: " .. selected_type .. "\n\n" .. context
+							end
+							generate(context, done_loading)
+						end)
+					else
+						generate(context, done_loading)
+					end
 				end)
 			end
 			git.status(function(res)

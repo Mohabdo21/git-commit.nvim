@@ -184,6 +184,10 @@ do
 	ui.open_commit_buf = function(msg, _opts, cb)
 		cb(msg)
 	end
+	local orig_select_commit_type = ui.select_commit_type
+	ui.select_commit_type = function(_types, on_done)
+		on_done(nil)
+	end
 	local spinner_closed = false
 	local win
 	local orig_show_loading = ui.show_loading
@@ -208,6 +212,7 @@ do
 	eq("spinner closed at terminal outcome", spinner_closed, true)
 	eq("generation completed", committed, "feat: spinner")
 	ui.show_loading = orig_show_loading
+	ui.select_commit_type = orig_select_commit_type
 end
 
 -- prompt module loads and has content

@@ -221,4 +221,29 @@ M.select_files = function(files, on_done)
 	vim.keymap.set("n", "q", cancel, { buffer = buf, desc = "Cancel" })
 end
 
+---Show a commit type picker via vim.ui.select.
+---Calls on_done with the selected type key, or nil if user cancelled.
+---@param types { key: string, description: string }[]
+---@param on_done fun(selected: string | nil)
+M.select_commit_type = function(types, on_done)
+	local labels = {}
+	for _, t in ipairs(types) do
+		labels[#labels + 1] = t.key .. " - " .. t.description
+	end
+	vim.ui.select(labels, { prompt = "Commit type" }, function(choice)
+		if not choice then
+			on_done(nil)
+			return
+		end
+		local idx = nil
+		for i, label in ipairs(labels) do
+			if label == choice then
+				idx = i
+				break
+			end
+		end
+		on_done(idx and types[idx].key or nil)
+	end)
+end
+
 return M
