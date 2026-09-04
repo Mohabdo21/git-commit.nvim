@@ -45,13 +45,13 @@ M.ollama.executable = function()
 end
 
 ---@param context string
----@param opts { base_url: string, model: string }
+---@param opts { base_url: string, model: string, system_prompt?: string }
 ---@param cb fun(result: any)
 M.ollama.generate = function(context, opts, cb)
 	local body = json({
 		model = opts.model,
 		messages = {
-			{ role = "system", content = prompt.system_prompt },
+			{ role = "system", content = opts.system_prompt or prompt.system_prompt },
 			{ role = "user", content = context },
 		},
 		stream = false,
@@ -103,13 +103,13 @@ M.openai.executable = function()
 end
 
 ---@param context string
----@param opts { api_key: string, base_url: string, model: string }
+---@param opts { api_key: string, base_url: string, model: string, system_prompt?: string }
 ---@param cb fun(result: any)
 M.openai.generate = function(context, opts, cb)
 	local body = json({
 		model = opts.model,
 		messages = {
-			{ role = "system", content = prompt.system_prompt },
+			{ role = "system", content = opts.system_prompt or prompt.system_prompt },
 			{ role = "user", content = context },
 		},
 		stream = false,

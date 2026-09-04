@@ -9,8 +9,9 @@ CONTENTS                                                    *git-commit*
 4. Commands .................. |git-commit-commands|
 5. Options ................... |git-commit-options|
 6. Providers .................. |git-commit-providers|
-7. Programmatic use .......... |git-commit-programmatic|
-8. Healthcheck ............... |git-commit-health|
+7. Custom prompt .............. |git-commit-custom-prompt|
+8. Programmatic use .......... |git-commit-programmatic|
+9. Healthcheck ............... |git-commit-health|
 
 ==============================================================================
 INTRODUCTION                                            *git-commit-introduction*
@@ -74,6 +75,7 @@ OPTIONS                                                      *git-commit-options
             ":^**/bun.lock",
         },
         provider = "fabric",  -- "fabric" | "ollama" | "openai" | "anthropic"
+        prompt = nil,         -- custom system prompt (nil = built-in default)
         ai = {
             cmd = "fabric -sp summarize_git_diff",
         },
@@ -102,6 +104,9 @@ excludes:list                     Pathspecs passed to `git diff --` and omitted
                                   from the AI prompt.
 provider:string                   AI backend to use. One of "fabric" (default),
                                   "ollama", "openai", or "anthropic".
+prompt:string|list                Custom system prompt. A string or list of
+                                  lines (joined with newlines). Nil uses the
+                                  built-in conventional-commit prompt.
 ai.cmd:string                     Shell command for fabric provider. The diff
                                   is piped to stdin.
 ollama.base_url:string            Ollama server URL.
@@ -136,6 +141,18 @@ OPENAI                                                   *git-commit-provider-op
 ANTHROPIC                                                *git-commit-provider-anthropic*
     Requires curl and an API key.
     Set `anthropic.api_key`, `anthropic.model`, and `anthropic.max_tokens`.
+
+==============================================================================
+CUSTOM PROMPT                                          *git-commit-custom-prompt*
+
+Override the built-in system prompt with `prompt`. Accepts a string or a
+list of lines (joined with newlines):
+
+>lua
+    require("git-commit").setup({
+        prompt = "Write a short commit message in imperative mood.",
+    })
+<
 
 ==============================================================================
 PROGRAMMATIC USE                                    *git-commit-programmatic*

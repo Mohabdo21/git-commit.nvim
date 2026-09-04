@@ -210,6 +210,12 @@ do
 	ui.show_loading = orig_show_loading
 end
 
+-- prompt module loads and has content
+local prompt = require("git-commit.prompt")
+eq("prompt loaded", type(prompt.system_prompt), "string")
+eq("prompt non-empty", #prompt.system_prompt > 100, true)
+eq("prompt mentions conventional commits", prompt.system_prompt:find("conventional") ~= nil, true)
+
 if failures > 0 then
 	print(failures .. " test(s) failed")
 	vim.cmd("cq 1")

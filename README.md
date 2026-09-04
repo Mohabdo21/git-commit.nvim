@@ -69,6 +69,7 @@ require("git-commit").setup({
 		":^**/bun.lock",
 	},
 	provider = "fabric", -- "fabric" | "ollama" | "openai" | "anthropic"
+	prompt = nil, -- custom system prompt: string or list of lines (nil = built-in default)
 	ai = {
 		cmd = "fabric -sp summarize_git_diff", -- fabric only
 	},
@@ -148,6 +149,23 @@ require("git-commit").setup({
 		api_key = os.getenv("ANTHROPIC_API_KEY"),
 		model = "claude-sonnet-4-5-20250514",
 		max_tokens = 1024,
+	},
+})
+```
+
+## Custom system prompt
+
+Override the built-in system prompt with `prompt`. Accepts a string or a list of lines (joined with newlines):
+
+```lua
+require("git-commit").setup({
+	prompt = "Write a short commit message in imperative mood. No explanation, just the message.",
+
+	-- or multiline:
+	prompt = {
+		"You are an expert developer.",
+		"Write a concise commit message.",
+		"Follow conventional commit format.",
 	},
 })
 ```

@@ -7,6 +7,7 @@ local M = {}
 ---@class git-commit.Opts
 ---@field excludes string[] Pathspecs excluded from the AI diff
 ---@field provider "fabric" | "ollama" | "openai" | "anthropic" AI backend
+---@field prompt? string | string[] Custom system prompt. String or list of lines joined with newlines (nil = built-in default)
 ---@field ai table<string, string> Legacy: { cmd = <shell command> } for fabric
 ---@field ollama { base_url: string, model: string }
 ---@field openai { api_key: string, base_url: string, model: string }
@@ -20,6 +21,7 @@ local config = {
 		":^**/bun.lock",
 	},
 	provider = "fabric",
+	prompt = nil,
 	ai = { cmd = "fabric -sp summarize_git_diff" },
 	ollama = {
 		base_url = "http://localhost:11434",
@@ -58,25 +60,34 @@ end
 ---Build provider-specific options from the current config.
 ---@return table
 local function provider_opts()
+	local opts = {}
 	if config.provider == "fabric" then
-		return { cmd = config.ai.cmd }
+		opts = { cmd = config.ai.cmd }
 	elseif config.provider == "ollama" then
-		return { base_url = config.ollama.base_url, model = config.ollama.model }
+		opts = { base_url = config.ollama.base_url, model = config.ollama.model }
 	elseif config.provider == "openai" then
-		return {
+		opts = {
 			api_key = config.openai.api_key,
 			base_url = config.openai.base_url,
 			model = config.openai.model,
 		}
 	elseif config.provider == "anthropic" then
-		return {
+		opts = {
 			api_key = config.anthropic.api_key,
 			model = config.anthropic.model,
 			max_tokens = config.anthropic.max_tokens,
 		}
+	else
+		vim.notify("Unknown provider: " .. tostring(config.provider) .. ". Check setup().", vim.log.levels.ERROR)
 	end
-	vim.notify("Unknown provider: " .. tostring(config.provider) .. ". Check setup().", vim.log.levels.ERROR)
-	return {}
+	if config.prompt then
+		if type(config.prompt) == "table" then
+			opts.system_prompt = table.concat(config.prompt, "\n")
+		else
+			opts.system_prompt = config.prompt
+		end
+	end
+	return opts
 end
 
 ---Generate a commit message for `context` (git status + diff), offering
