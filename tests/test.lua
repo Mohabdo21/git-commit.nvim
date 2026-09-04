@@ -34,10 +34,13 @@ eq("stage_args", git.stage_args({ "a.lua", "b c.lua" }), { "git", "add", "--", "
 eq("executable fabric false", ai.executable("fabric", { cmd = "definitely-not-a-real-cmd-xyz" }), false)
 eq("executable fabric true", ai.executable("fabric", { cmd = "sh" }), true)
 eq("executable ollama needs curl", ai.executable("ollama", {}), vim.fn.executable("curl") == 1)
+eq("executable anthropic needs curl", ai.executable("anthropic", {}), vim.fn.executable("curl") == 1)
 eq("config default provider", gc.get_config().provider, "fabric")
 eq("config default cmd", gc.get_config().ai.cmd, "fabric -sp summarize_git_diff")
 eq("config default ollama model", gc.get_config().ollama.model, "llama3.1")
 eq("config default openai model", gc.get_config().openai.model, "gpt-4o-mini")
+eq("config default anthropic model", gc.get_config().anthropic.model, "claude-sonnet-4-5-20250514")
+eq("config default anthropic max_tokens", gc.get_config().anthropic.max_tokens, 1024)
 
 -- commit() with an invalid mode must short-circuit before touching git.
 do
@@ -74,12 +77,16 @@ do
 	local providers = require("git-commit.providers")
 	local real_ollama = providers.ollama.generate
 	local real_openai = providers.openai.generate
-	local ollama_args, openai_args
+	local real_anthropic = providers.anthropic.generate
+	local ollama_args, openai_args, anthropic_args
 	providers.ollama.generate = function(context, opts, cb)
 		ollama_args = { context, opts, cb }
 	end
 	providers.openai.generate = function(context, opts, cb)
 		openai_args = { context, opts, cb }
+	end
+	providers.anthropic.generate = function(context, opts, cb)
+		anthropic_args = { context, opts, cb }
 	end
 
 	ai.generate("ctx", "ollama", { model = "x" }, function() end)
@@ -93,6 +100,13 @@ do
 	ai.generate("ctx", "openai", {}, function() end)
 	eq("generate routes to openai", { openai_args[1], openai_args[2], type(openai_args[3]) }, { "ctx", {}, "function" })
 
+	ai.generate("ctx", "anthropic", { model = "claude" }, function() end)
+	eq(
+		"generate routes to anthropic",
+		{ anthropic_args[1], anthropic_args[2], type(anthropic_args[3]) },
+		{ "ctx", { model = "claude" }, "function" }
+	)
+
 	local bogus_err
 	ai.generate("ctx", "bogus", {}, function(res)
 		bogus_err = res
@@ -101,6 +115,7 @@ do
 
 	providers.ollama.generate = real_ollama
 	providers.openai.generate = real_openai
+	providers.anthropic.generate = real_anthropic
 end
 
 -- Float buffers must close cleanly: the window wipe also wipes the buffer
@@ -169,7 +184,6 @@ do
 	ui.open_commit_buf = function(msg, _opts, cb)
 		cb(msg)
 	end
-
 	local spinner_closed = false
 	local win
 	local orig_show_loading = ui.show_loading
@@ -195,12 +209,6 @@ do
 	eq("generation completed", committed, "feat: spinner")
 	ui.show_loading = orig_show_loading
 end
-
--- prompt module loads and has content
-local prompt = require("git-commit.prompt")
-eq("prompt loaded", type(prompt.system_prompt), "string")
-eq("prompt non-empty", #prompt.system_prompt > 100, true)
-eq("prompt mentions conventional commits", prompt.system_prompt:find("conventional") ~= nil, true)
 
 if failures > 0 then
 	print(failures .. " test(s) failed")

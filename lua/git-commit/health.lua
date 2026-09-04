@@ -66,6 +66,30 @@ function M.check()
 		else
 			vim.health.error("OpenAI model not set", "Set setup({ openai = { model = '...' } })")
 		end
+	elseif provider == "anthropic" then
+		if vim.fn.executable("curl") == 1 then
+			vim.health.ok("curl found")
+		else
+			vim.health.error("curl not found", "Install curl for Anthropic provider")
+		end
+		if cfg.anthropic.api_key and cfg.anthropic.api_key ~= "" then
+			vim.health.ok("Anthropic API key set")
+		else
+			local env_key = vim.env.ANTHROPIC_API_KEY
+			if env_key and env_key ~= "" then
+				vim.health.ok("Anthropic API key from environment")
+			else
+				vim.health.error(
+					"Anthropic API key not set",
+					"Set setup({ anthropic = { api_key = '...' } }) or export ANTHROPIC_API_KEY"
+				)
+			end
+		end
+		if cfg.anthropic.model and cfg.anthropic.model ~= "" then
+			vim.health.ok(("Anthropic model: %s"):format(cfg.anthropic.model))
+		else
+			vim.health.error("Anthropic model not set", "Set setup({ anthropic = { model = '...' } })")
+		end
 	else
 		vim.health.error("Unknown provider: " .. tostring(provider))
 	end

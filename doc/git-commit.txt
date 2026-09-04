@@ -8,23 +8,24 @@ CONTENTS                                                    *git-commit*
 3. Usage ..................... |git-commit-usage|
 4. Commands .................. |git-commit-commands|
 5. Options ................... |git-commit-options|
-6. Programmatic use .......... |git-commit-programmatic|
-7. Healthcheck ............... |git-commit-health|
+6. Providers .................. |git-commit-providers|
+7. Programmatic use .......... |git-commit-programmatic|
+8. Healthcheck ............... |git-commit-health|
 
 ==============================================================================
 INTRODUCTION                                            *git-commit-introduction*
 
 git-commit.nvim generates a commit message from your staged diff using an AI
-CLI (default: fabric), lets you review and edit it in a floating window, then
-commits. It has no runtime dependencies beyond git and the AI binary.
+provider (default: fabric), lets you review and edit it in a floating window,
+then commits. It supports fabric, Ollama, OpenAI, and Anthropic backends.
 
 ==============================================================================
 REQUIREMENTS                                            *git-commit-requirements*
 
 - Neovim 0.10+
 - git
-- An AI CLI that reads a diff on stdin and prints a commit message, e.g.
-  `fabric -sp summarize_git_diff`
+- For fabric: the fabric CLI on PATH
+- For Ollama/OpenAI/Anthropic: curl
 
 ==============================================================================
 USAGE                                                           *git-commit-usage*
@@ -72,8 +73,22 @@ OPTIONS                                                      *git-commit-options
             ":^**/uv.lock",
             ":^**/bun.lock",
         },
+        provider = "fabric",  -- "fabric" | "ollama" | "openai" | "anthropic"
         ai = {
-            cmd = "fabric -sp summarize_git_diff", -- shell command, diff on stdin
+            cmd = "fabric -sp summarize_git_diff",
+        },
+        ollama = {
+            base_url = "http://localhost:11434",
+            model = "llama3.1",
+        },
+        openai = {
+            api_key = os.getenv("OPENAI_API_KEY"),
+            model = "gpt-4o-mini",
+        },
+        anthropic = {
+            api_key = os.getenv("ANTHROPIC_API_KEY"),
+            model = "claude-sonnet-4-5-20250514",
+            max_tokens = 1024,
         },
         ui = {
             editor_width = 80,
@@ -85,11 +100,42 @@ OPTIONS                                                      *git-commit-options
 
 excludes:list                     Pathspecs passed to `git diff --` and omitted
                                   from the AI prompt.
-ai.cmd:string                     Shell command that turns a diff into a commit
-                                  message. The diff is piped to stdin.
+provider:string                   AI backend to use. One of "fabric" (default),
+                                  "ollama", "openai", or "anthropic".
+ai.cmd:string                     Shell command for fabric provider. The diff
+                                  is piped to stdin.
+ollama.base_url:string            Ollama server URL.
+ollama.model:string               Ollama model name.
+openai.api_key:string             OpenAI API key.
+openai.base_url:string            OpenAI API base URL.
+openai.model:string               OpenAI model name.
+anthropic.api_key:string          Anthropic API key.
+anthropic.model:string            Anthropic model name.
+anthropic.max_tokens:integer      Max tokens for Anthropic response.
 ui.editor_width:integer           Width of the commit-message float.
 ui.spinner_width:integer          Width of the loading float.
 ui.spinner_height:integer         Height of the loading float.
+
+==============================================================================
+PROVIDERS                                                  *git-commit-providers*
+
+Four AI backends are supported.
+
+FABRIC (default)                                        *git-commit-provider-fabric*
+    Requires the fabric CLI on PATH.
+    Uses the `ai.cmd` option to run the fabric command.
+
+OLLAMA                                                   *git-commit-provider-ollama*
+    Local and free. Requires curl and a running Ollama instance.
+    Set `ollama.base_url` and `ollama.model`.
+
+OPENAI                                                   *git-commit-provider-openai*
+    Requires curl and an API key.
+    Set `openai.api_key` and `openai.model`.
+
+ANTHROPIC                                                *git-commit-provider-anthropic*
+    Requires curl and an API key.
+    Set `anthropic.api_key`, `anthropic.model`, and `anthropic.max_tokens`.
 
 ==============================================================================
 PROGRAMMATIC USE                                    *git-commit-programmatic*
@@ -101,8 +147,8 @@ PROGRAMMATIC USE                                    *git-commit-programmatic*
 ==============================================================================
 HEALTHCHECK                                                *git-commit-health*
 
-`:checkhealth git-commit` verifies the Neovim version, the presence of git,
-and the configured AI command.
+`:checkhealth git-commit` verifies the Neovim version, git, and the
+configured AI provider.
 
 ==============================================================================
  vim:tw=78:ts=8:ft=help:norl:

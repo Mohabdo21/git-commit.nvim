@@ -68,7 +68,7 @@ require("git-commit").setup({
 		":^**/uv.lock",
 		":^**/bun.lock",
 	},
-	provider = "fabric", -- "fabric" | "ollama" | "openai"
+	provider = "fabric", -- "fabric" | "ollama" | "openai" | "anthropic"
 	ai = {
 		cmd = "fabric -sp summarize_git_diff", -- fabric only
 	},
@@ -80,6 +80,11 @@ require("git-commit").setup({
 		api_key = os.getenv("OPENAI_API_KEY"),
 		model = "gpt-4o-mini",
 	},
+	anthropic = {
+		api_key = os.getenv("ANTHROPIC_API_KEY"),
+		model = "claude-sonnet-4-5-20250514",
+		max_tokens = 1024,
+	},
 	ui = {
 		editor_width = 80,
 		spinner_width = 40,
@@ -90,7 +95,7 @@ require("git-commit").setup({
 
 ## Providers
 
-git-commit.nvim supports three AI backends. The default is `fabric`.
+git-commit.nvim supports four AI backends. The default is `fabric`.
 
 ### Fabric (default)
 
@@ -128,6 +133,21 @@ require("git-commit").setup({
 		api_key = os.getenv("OPENAI_API_KEY"),
 		base_url = "https://api.openai.com",
 		model = "gpt-4o-mini",
+	},
+})
+```
+
+### Anthropic
+
+Requires `curl` and an API key.
+
+```lua
+require("git-commit").setup({
+	provider = "anthropic",
+	anthropic = {
+		api_key = os.getenv("ANTHROPIC_API_KEY"),
+		model = "claude-sonnet-4-5-20250514",
+		max_tokens = 1024,
 	},
 })
 ```

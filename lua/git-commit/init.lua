@@ -6,10 +6,11 @@ local M = {}
 
 ---@class git-commit.Opts
 ---@field excludes string[] Pathspecs excluded from the AI diff
----@field provider "fabric" | "ollama" | "openai" AI backend
+---@field provider "fabric" | "ollama" | "openai" | "anthropic" AI backend
 ---@field ai table<string, string> Legacy: { cmd = <shell command> } for fabric
 ---@field ollama { base_url: string, model: string }
 ---@field openai { api_key: string, base_url: string, model: string }
+---@field anthropic { api_key: string, model: string, max_tokens: integer }
 ---@field ui { editor_width: integer, spinner_width: integer, spinner_height: integer }
 
 local config = {
@@ -28,6 +29,11 @@ local config = {
 		api_key = "",
 		base_url = "https://api.openai.com",
 		model = "gpt-4o-mini",
+	},
+	anthropic = {
+		api_key = os.getenv("ANTHROPIC_API_KEY") or "",
+		model = "claude-sonnet-4-5-20250514",
+		max_tokens = 1024,
 	},
 	ui = { editor_width = 80, spinner_width = 40, spinner_height = 3 },
 }
@@ -61,6 +67,12 @@ local function provider_opts()
 			api_key = config.openai.api_key,
 			base_url = config.openai.base_url,
 			model = config.openai.model,
+		}
+	elseif config.provider == "anthropic" then
+		return {
+			api_key = config.anthropic.api_key,
+			model = config.anthropic.model,
+			max_tokens = config.anthropic.max_tokens,
 		}
 	end
 	vim.notify("Unknown provider: " .. tostring(config.provider) .. ". Check setup().", vim.log.levels.ERROR)

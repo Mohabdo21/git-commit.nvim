@@ -154,4 +154,61 @@ M.openai.generate = function(context, opts, cb)
 	end)
 end
 
+M.anthropic = {}
+
+M.anthropic.executable = function()
+	return vim.fn.executable("curl") == 1
+end
+
+M.anthropic.generate = function(context, opts, cb)
+	local body = vim.json.encode({
+		model = opts.model,
+		max_tokens = opts.max_tokens or 1024,
+		system = opts.system_prompt or prompt.system_prompt,
+		messages = { { role = "user", content = context } },
+	})
+	local args = {
+		"-s",
+		"--max-time",
+		"60",
+		"-X",
+		"POST",
+		"-H",
+		"Content-Type: application/json",
+		"-H",
+		"x-api-key: " .. opts.api_key,
+		"-H",
+		"anthropic-version: 2023-06-01",
+		"-d",
+		body,
+		"https://api.anthropic.com/v1/messages",
+	}
+	vim.system(args, { text = true }, function(res)
+		if res.code ~= 0 then
+			cb(res)
+			return
+		end
+		local ok, decoded = pcall(vim.json.decode, res.stdout)
+		if not ok or type(decoded) ~= "table" then
+			cb({ code = 1, stderr = "Failed to parse Anthropic response" })
+			return
+		end
+		if decoded.error then
+			local err = decoded.error
+			if type(err) == "table" then
+				err = err.message or err.error or vim.inspect(err)
+			end
+			cb({ code = 1, stderr = tostring(err) })
+			return
+		end
+		local content = decoded.content and decoded.content[1]
+		local msg = content and content.text
+		if not msg or msg == "" then
+			cb({ code = 1, stderr = "Anthropic returned empty message" })
+			return
+		end
+		cb({ code = 0, stdout = msg })
+	end)
+end
+
 return M
